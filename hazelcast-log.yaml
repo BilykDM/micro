@@ -1,0 +1,16 @@
+hazelcast:
+  cluster-name: log
+  network:
+    join:
+      multicast:
+        enabled: false
+      tcp-ip:
+        enabled: true
+        member-list:
+          - hz-log-1:5701
+          - hz-log-2:5701
+          - hz-log-3:5701
+  map:
+    messages:
+      backup-count: 2
+      async-backup-count: 0

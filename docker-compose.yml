@@ -1,0 +1,155 @@
+
+services:
+  hz-log-1:
+    image: hazelcast/hazelcast:5.5
+    container_name: hz-log-1
+    volumes:
+      - ./hazelcast-log.xml:/opt/hazelcast/config/hazelcast-docker.xml:ro
+
+  hz-log-2:
+    image: hazelcast/hazelcast:5.5
+    container_name: hz-log-2
+    volumes:
+      - ./hazelcast-log.xml:/opt/hazelcast/config/hazelcast-docker.xml:ro
+
+  hz-log-3:
+    image: hazelcast/hazelcast:5.5
+    container_name: hz-log-3
+    volumes:
+      - ./hazelcast-log.xml:/opt/hazelcast/config/hazelcast-docker.xml:ro
+
+
+  hz-mq-1:
+    image: hazelcast/hazelcast:5.5
+    container_name: hz-mq-1
+    volumes:
+      - ./hazelcast-mq.xml:/opt/hazelcast/config/hazelcast-docker.xml:ro
+
+  hz-mq-2:
+    image: hazelcast/hazelcast:5.5
+    container_name: hz-mq-2
+    volumes:
+      - ./hazelcast-mq.xml:/opt/hazelcast/config/hazelcast-docker.xml:ro
+
+  logging-1:
+    image: python:3.12-slim
+    container_name: logging-1
+    working_dir: /app
+    volumes:
+      - ./:/app
+    command: bash -lc "pip install --no-cache-dir flask hazelcast-python-client && python logging_service.py"
+    environment:
+      - PORT=8181
+      - INSTANCE_ID=ls1
+      - HZ_CLUSTER_NAME=log
+      - HZ_MAP_NAME=messages
+      - HZ_ADDRESS=hz-log-1:5701
+    depends_on:
+      - hz-log-1
+      - hz-log-2
+      - hz-log-3
+    ports:
+      - "8181:8181"
+
+  logging-2:
+    image: python:3.12-slim
+    container_name: logging-2
+    working_dir: /app
+    volumes:
+      - ./:/app
+    command: bash -lc "pip install --no-cache-dir flask hazelcast-python-client && python logging_service.py"
+    environment:
+      - PORT=8182
+      - INSTANCE_ID=ls2
+      - HZ_CLUSTER_NAME=log
+      - HZ_MAP_NAME=messages
+      - HZ_ADDRESS=hz-log-2:5701
+    depends_on:
+      - hz-log-1
+      - hz-log-2
+      - hz-log-3
+    ports:
+      - "8182:8182"
+
+  logging-3:
+    image: python:3.12-slim
+    container_name: logging-3
+    working_dir: /app
+    volumes:
+      - ./:/app
+    command: bash -lc "pip install --no-cache-dir flask hazelcast-python-client && python logging_service.py"
+    environment:
+      - PORT=8183
+      - INSTANCE_ID=ls3
+      - HZ_CLUSTER_NAME=log
+      - HZ_MAP_NAME=messages
+      - HZ_ADDRESS=hz-log-3:5701
+    depends_on:
+      - hz-log-1
+      - hz-log-2
+      - hz-log-3
+    ports:
+      - "8183:8183"
+
+  messages-1:
+    image: python:3.12-slim
+    container_name: messages-1
+    working_dir: /app
+    volumes:
+      - ./:/app
+    command: bash -lc "pip install --no-cache-dir flask hazelcast-python-client && python message_service.py"
+    environment:
+      - PORT=5102
+      - INSTANCE_ID=ms1
+      - HZ_MQ_CLUSTER_NAME=mq
+      - HZ_MQ_MEMBERS=hz-mq-1:5701,hz-mq-2:5701
+      - HZ_QUEUE_NAME=mq
+    depends_on:
+      - hz-mq-1
+      - hz-mq-2
+    ports:
+      - "5102:5102"
+
+  messages-2:
+    image: python:3.12-slim
+    container_name: messages-2
+    working_dir: /app
+    volumes:
+      - ./:/app
+    command: bash -lc "pip install --no-cache-dir flask hazelcast-python-client && python message_service.py"
+    environment:
+      - PORT=5103
+      - INSTANCE_ID=ms2
+      - HZ_MQ_CLUSTER_NAME=mq
+      - HZ_MQ_MEMBERS=hz-mq-1:5701,hz-mq-2:5701
+      - HZ_QUEUE_NAME=mq
+    depends_on:
+      - hz-mq-1
+      - hz-mq-2
+    ports:
+      - "5103:5103"
+
+  facade:
+    image: python:3.12-slim
+    container_name: facade
+    working_dir: /app
+    volumes:
+      - ./:/app
+    command: bash -lc "pip install --no-cache-dir flask requests hazelcast-python-client && python facade_service.py"
+    environment:
+      - PORT=8100
+      - HTTP_TIMEOUT=6
+      - LOGGING_INSTANCES=http://logging-1:8181,http://logging-2:8182,http://logging-3:8183
+      - MESSAGES_INSTANCES=http://messages-1:5102,http://messages-2:5103
+      - HZ_MQ_CLUSTER_NAME=mq
+      - HZ_MQ_MEMBERS=hz-mq-1:5701,hz-mq-2:5701
+      - HZ_QUEUE_NAME=mq
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      - logging-1
+      - logging-2
+      - logging-3
+      - messages-1
+      - messages-2
+    ports:
+      - "8100:8100"
