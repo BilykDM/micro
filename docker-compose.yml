@@ -1,0 +1,137 @@
+services:
+  consul:
+    image: hashicorp/consul:1.18
+    command: ["agent", "-server", "-bootstrap-expect=1", "-client=0.0.0.0", "-ui", "-log-level=INFO"]
+    ports:
+      - "8500:8500"
+
+  consul-seed:
+    image: curlimages/curl:8.10.1
+    depends_on: [consul]
+    volumes:
+      - ./seed_kv.sh:/seed_kv.sh:ro
+    environment:
+      - CONSUL_KV_PREFIX=lab5
+    entrypoint: ["sh", "/seed_kv.sh"]
+
+  # One Hazelcast cluster (3 members)
+  hz-1:
+    image: hazelcast/hazelcast:5.5
+    container_name: hz-1
+    environment:
+      - HZ_CLUSTERNAME=lab-cluster
+
+  hz-2:
+    image: hazelcast/hazelcast:5.5
+    container_name: hz-2
+    environment:
+      - HZ_CLUSTERNAME=lab-cluster
+
+  hz-3:
+    image: hazelcast/hazelcast:5.5
+    container_name: hz-3
+    environment:
+      - HZ_CLUSTERNAME=lab-cluster
+
+  logging-1:
+    image: python:3.12-slim
+    container_name: logging-1
+    working_dir: /app
+    volumes: ["./:/app"]
+    command: bash -lc "pip install --no-cache-dir flask requests hazelcast-python-client && python logging_service.py"
+    environment:
+      - PORT=8181
+      - INSTANCE_ID=ls1
+      - SERVICE_NAME=logging-service
+      - CONSUL_HTTP_ADDR=http://consul:8500
+      - CONSUL_KV_PREFIX=lab5
+      - PYTHONUNBUFFERED=1
+    depends_on: [consul, consul-seed, hz-1, hz-2, hz-3]
+    ports: ["8181:8181"]
+
+  logging-2:
+    image: python:3.12-slim
+    container_name: logging-2
+    working_dir: /app
+    volumes: ["./:/app"]
+    command: bash -lc "pip install --no-cache-dir flask requests hazelcast-python-client && python logging_service.py"
+    environment:
+      - PORT=8182
+      - INSTANCE_ID=ls2
+      - SERVICE_NAME=logging-service
+      - CONSUL_HTTP_ADDR=http://consul:8500
+      - CONSUL_KV_PREFIX=lab5
+      - PYTHONUNBUFFERED=1
+    depends_on: [consul, consul-seed, hz-1, hz-2, hz-3]
+    ports: ["8182:8182"]
+
+  logging-3:
+    image: python:3.12-slim
+    container_name: logging-3
+    working_dir: /app
+    volumes: ["./:/app"]
+    command: bash -lc "pip install --no-cache-dir flask requests hazelcast-python-client && python logging_service.py"
+    environment:
+      - PORT=8183
+      - INSTANCE_ID=ls3
+      - SERVICE_NAME=logging-service
+      - CONSUL_HTTP_ADDR=http://consul:8500
+      - CONSUL_KV_PREFIX=lab5
+      - PYTHONUNBUFFERED=1
+    depends_on: [consul, consul-seed, hz-1, hz-2, hz-3]
+    ports: ["8183:8183"]
+
+  messages-1:
+    image: python:3.12-slim
+    container_name: messages-1
+    working_dir: /app
+    volumes: ["./:/app"]
+    command: bash -lc "pip install --no-cache-dir flask requests hazelcast-python-client && python message_service.py"
+    environment:
+      - PORT=5102
+      - INSTANCE_ID=ms1
+      - SERVICE_NAME=messages-service
+      - CONSUL_HTTP_ADDR=http://consul:8500
+      - CONSUL_KV_PREFIX=lab5
+      - PYTHONUNBUFFERED=1
+    depends_on: [consul, consul-seed, hz-1, hz-2, hz-3]
+    ports: ["5102:5102"]
+
+  messages-2:
+    image: python:3.12-slim
+    container_name: messages-2
+    working_dir: /app
+    volumes: ["./:/app"]
+    command: bash -lc "pip install --no-cache-dir flask requests hazelcast-python-client && python message_service.py"
+    environment:
+      - PORT=5103
+      - INSTANCE_ID=ms2
+      - SERVICE_NAME=messages-service
+      - CONSUL_HTTP_ADDR=http://consul:8500
+      - CONSUL_KV_PREFIX=lab5
+      - PYTHONUNBUFFERED=1
+    depends_on: [consul, consul-seed, hz-1, hz-2, hz-3]
+    ports: ["5103:5103"]
+
+  facade:
+    image: python:3.12-slim
+    container_name: facade
+    working_dir: /app
+    volumes: ["./:/app"]
+    command: bash -lc "pip install --no-cache-dir flask requests hazelcast-python-client && python facade_service.py"
+    environment:
+      - PORT=8100
+      - HTTP_TIMEOUT=6
+      - SERVICE_NAME=facade-service
+      - CONSUL_HTTP_ADDR=http://consul:8500
+      - CONSUL_KV_PREFIX=lab5
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      - consul
+      - consul-seed
+      - logging-1
+      - logging-2
+      - logging-3
+      - messages-1
+      - messages-2
+    ports: ["8100:8100"]
