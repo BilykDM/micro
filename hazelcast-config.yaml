@@ -1,0 +1,7 @@
+hazelcast:
+  cluster-name: lab2
+  network:
+    port:
+      port: 5701
+      auto-increment: true
+      port-count: 100

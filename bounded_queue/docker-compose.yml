@@ -1,0 +1,51 @@
+name: lab2
+services:
+  hz1:
+    image: hazelcast/hazelcast:5.5
+    volumes:
+      - ./hazelcast-config.yaml:/opt/hazelcast/hazelcast.yaml:ro
+    environment:
+      - HAZELCAST_CONFIG=/opt/hazelcast/hazelcast.yaml
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "5701:5701"
+    networks:
+      - hazelcast-network
+
+  hz2:
+    image: hazelcast/hazelcast:5.5
+    volumes:
+      - ./hazelcast-config.yaml:/opt/hazelcast/hazelcast.yaml:ro
+    environment:
+      - HAZELCAST_CONFIG=/opt/hazelcast/hazelcast.yaml
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "5702:5701"
+    networks:
+      - hazelcast-network
+
+  hz3:
+    image: hazelcast/hazelcast:5.5
+    volumes:
+      - ./hazelcast-config.yaml:/opt/hazelcast/hazelcast.yaml:ro
+    environment:
+      - HAZELCAST_CONFIG=/opt/hazelcast/hazelcast.yaml
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "5703:5701"
+    networks:
+      - hazelcast-network
+
+  management-center:
+    image: hazelcast/management-center:5.5
+    ports:
+      - "8180:8080"
+    networks:
+      - hazelcast-network
+
+networks:
+  hazelcast-network:
+    name: hazelcast-network
